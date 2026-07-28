@@ -1,0 +1,11 @@
+[Unit]
+Description=Wake the laptop at 08:38 for %i's attendance reminder
+
+[Timer]
+OnCalendar=*-*-* 08:38:00
+AccuracySec=1s
+WakeSystem=true
+Unit=bahl-attendance-wake@%i.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=Prepare %i's laptop for the 08:40 attendance reminder
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=BAHL-attendance --why=Morning-attendance-window --mode=block /usr/bin/sleep 1320

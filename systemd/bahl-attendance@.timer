@@ -1,0 +1,11 @@
+[Unit]
+Description=Wake and open the BAHL attendance page at 08:40 for %i
+
+[Timer]
+OnCalendar=*-*-* 08:40:00
+AccuracySec=1s
+WakeSystem=true
+Unit=bahl-attendance@%i.service
+
+[Install]
+WantedBy=timers.target
