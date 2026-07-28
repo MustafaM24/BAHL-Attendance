@@ -48,7 +48,8 @@ sudo systemctl enable --now \
   "bahl-attendance@$target_user.timer"
 
 printf '\nInstalled successfully.\n'
-printf 'The laptop will wake at 08:38 and open the page daily at 08:40.\n'
+printf 'The laptop will stay awake 08:30-09:30 and 18:00-19:00 daily.\n'
+printf 'The attendance page will open on the laptop at 08:40.\n'
 printf 'Check the schedule with:\n'
 printf '  systemctl list-timers "bahl-attendance*@%s.timer"\n' "$target_user"
 printf 'Test it now with:\n'

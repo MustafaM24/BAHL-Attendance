@@ -1,8 +1,9 @@
 [Unit]
-Description=Wake the laptop at 08:38 for %i's attendance reminder
+Description=Wake the laptop for %i's morning and evening attendance windows
 
 [Timer]
-OnCalendar=*-*-* 08:38:00
+OnCalendar=*-*-* 08:30:00
+OnCalendar=*-*-* 18:00:00
 AccuracySec=1s
 WakeSystem=true
 Unit=bahl-attendance-wake@%i.service

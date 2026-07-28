@@ -1,9 +1,14 @@
 # BAHL attendance reminder
 
-This small Linux systemd service wakes a supported laptop from suspend at
-**08:38 every day**, keeps the screen locked and the laptop awake until
-**09:00**, then opens the BAHL intranet attendance page in the logged-in
-desktop session at **08:40** and displays a reminder:
+This small Linux systemd service wakes a supported laptop from suspend and
+keeps it awake while the screen remains locked during two daily access
+windows:
+
+- **08:30–09:30**
+- **18:00–19:00**
+
+It also opens the BAHL intranet attendance page in the logged-in desktop
+session at **08:40** and displays a reminder:
 
 <https://attendance.bank.alhabib.com:8080/attendance/>
 
@@ -19,12 +24,16 @@ laptop and confirming attendance.
 - The laptop connected to power and the bank network at the scheduled time
 - A desktop browser configured as the default URL handler
 
-The two-minute head start lets the WLAN reconnect before the page is opened.
+The ten-minute head start lets the WLAN reconnect before the page is opened.
 The timers work while the screen is locked. `WakeSystem=true` asks the
 firmware to wake from supported suspend modes. They cannot start a laptop
 that is fully powered off, and hibernation wake support varies by hardware.
 Missed runs are not replayed later, so starting the laptop at noon will not
 open a page that was scheduled for 08:40.
+
+The network proxy or VPN service runs continuously. Outside the scheduled
+windows it remains usable whenever the laptop happens to be awake; the
+timers do not force the laptop to sleep when a window ends.
 
 ## Install
 
@@ -84,6 +93,10 @@ attendance server through the laptop. It is not an open Internet proxy:
 - the attendance connection remains HTTPS-encrypted between the phone and
   the bank server;
 - the bank User ID and password are never stored by the proxy.
+
+This proxy is only the same-office-network alternative. Do not install it
+when using the laptop as a Tailscale subnet router; the VPN route replaces
+the proxy and can operate across other Wi-Fi networks or mobile data.
 
 Install it on the laptop:
 
