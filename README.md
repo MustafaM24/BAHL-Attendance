@@ -1,14 +1,9 @@
 # BAHL attendance reminder
 
-This small Linux systemd service wakes a supported laptop from suspend and
-keeps it awake while the screen remains locked during two daily access
-windows:
-
-- **08:30–09:30**
-- **18:00–19:00**
-
-It also opens the BAHL intranet attendance page in the logged-in desktop
-session at **08:40** and displays a reminder:
+This small Linux systemd service keeps a powered-on laptop awake continuously
+while allowing its screen to remain locked or turned off. It also opens the
+BAHL intranet attendance page in the logged-in desktop session at **08:40**
+and displays a reminder:
 
 <https://attendance.bank.alhabib.com:8080/attendance/>
 
@@ -20,20 +15,13 @@ laptop and confirming attendance.
 
 - A Linux distribution using systemd
 - `xdg-open` (normally provided by `xdg-utils`)
-- An RTC/firmware combination that supports wake alarms
-- The laptop connected to power and the bank network at the scheduled time
+- The laptop connected to power and the bank network
 - A desktop browser configured as the default URL handler
 
-The ten-minute head start lets the WLAN reconnect before the page is opened.
-The timers work while the screen is locked. `WakeSystem=true` asks the
-firmware to wake from supported suspend modes. They cannot start a laptop
-that is fully powered off, and hibernation wake support varies by hardware.
-Missed runs are not replayed later, so starting the laptop at noon will not
-open a page that was scheduled for 08:40.
-
-The network proxy or VPN service runs continuously. Outside the scheduled
-windows it remains usable whenever the laptop happens to be awake; the
-timers do not force the laptop to sleep when a window ends.
+The network proxy or VPN service therefore remains usable continuously while
+the laptop has power and network connectivity. This does not start a laptop
+that is shut down after a power failure. Configure the firmware's
+"power on after AC loss" option if that behavior is required and supported.
 
 ## Install
 
@@ -46,14 +34,14 @@ chmod +x install.sh uninstall.sh bin/bahl-attendance-open
 ```
 
 The installer will ask for `sudo` because a system-level timer is needed to
-wake a suspended machine.
+keep the machine awake and run the reminder.
 
 ## Verify
 
-See the next scheduled run:
+Verify continuous awake mode:
 
 ```bash
-systemctl list-timers "bahl-attendance*@$USER.timer"
+systemctl status bahl-attendance-always-awake.service
 ```
 
 Test opening the page immediately:
@@ -67,15 +55,6 @@ Inspect logs:
 ```bash
 journalctl -u "bahl-attendance@$USER.service"
 ```
-
-For a realistic suspend test, first make sure unsaved work is closed:
-
-```bash
-sudo rtcwake -m mem -s 120
-```
-
-The laptop should wake again after two minutes. This verifies that the
-hardware supports RTC wake before relying on the daily timer.
 
 ## Browser credentials
 

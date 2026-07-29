@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the BAHL attendance gateway awake while powered on
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=BAHL-attendance --why=Keep-VPN-gateway-available --mode=block /usr/bin/sleep infinity
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

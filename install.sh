@@ -4,6 +4,7 @@ set -euo pipefail
 readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly SERVICE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance@.service"
 readonly TIMER_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance@.timer"
+readonly ALWAYS_AWAKE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-always-awake.service"
 readonly WAKE_SERVICE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-wake@.service"
 readonly WAKE_TIMER_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-wake@.timer"
 readonly LAUNCHER_SOURCE="$SCRIPT_DIR/bin/bahl-attendance-open"
@@ -22,6 +23,7 @@ fi
 for source_file in \
   "$SERVICE_SOURCE" \
   "$TIMER_SOURCE" \
+  "$ALWAYS_AWAKE_SOURCE" \
   "$WAKE_SERVICE_SOURCE" \
   "$WAKE_TIMER_SOURCE" \
   "$LAUNCHER_SOURCE"; do
@@ -40,17 +42,19 @@ printf 'Installing the attendance reminder for user %s...\n' "$target_user"
 sudo install -m 0755 "$LAUNCHER_SOURCE" /usr/local/bin/bahl-attendance-open
 sudo install -m 0644 "$SERVICE_SOURCE" /etc/systemd/system/bahl-attendance@.service
 sudo install -m 0644 "$TIMER_SOURCE" /etc/systemd/system/bahl-attendance@.timer
+sudo install -m 0644 "$ALWAYS_AWAKE_SOURCE" /etc/systemd/system/bahl-attendance-always-awake.service
 sudo install -m 0644 "$WAKE_SERVICE_SOURCE" /etc/systemd/system/bahl-attendance-wake@.service
 sudo install -m 0644 "$WAKE_TIMER_SOURCE" /etc/systemd/system/bahl-attendance-wake@.timer
 sudo systemctl daemon-reload
+sudo systemctl disable --now "bahl-attendance-wake@$target_user.timer" 2>/dev/null || true
 sudo systemctl enable --now \
-  "bahl-attendance-wake@$target_user.timer" \
+  bahl-attendance-always-awake.service \
   "bahl-attendance@$target_user.timer"
 
 printf '\nInstalled successfully.\n'
-printf 'The laptop will stay awake 08:30-09:30 and 18:00-19:00 daily.\n'
+printf 'The laptop will remain awake continuously while powered on.\n'
 printf 'The attendance page will open on the laptop at 08:40.\n'
 printf 'Check the schedule with:\n'
-printf '  systemctl list-timers "bahl-attendance*@%s.timer"\n' "$target_user"
+printf '  systemctl status bahl-attendance-always-awake.service\n'
 printf 'Test it now with:\n'
 printf '  sudo systemctl start "bahl-attendance@%s.service"\n' "$target_user"

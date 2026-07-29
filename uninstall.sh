@@ -14,10 +14,12 @@ fi
 
 sudo systemctl disable --now \
   "bahl-attendance@$target_user.timer" \
-  "bahl-attendance-wake@$target_user.timer" 2>/dev/null || true
+  "bahl-attendance-wake@$target_user.timer" \
+  bahl-attendance-always-awake.service 2>/dev/null || true
 sudo rm -f \
   /etc/systemd/system/bahl-attendance@.service \
   /etc/systemd/system/bahl-attendance@.timer \
+  /etc/systemd/system/bahl-attendance-always-awake.service \
   /etc/systemd/system/bahl-attendance-wake@.service \
   /etc/systemd/system/bahl-attendance-wake@.timer \
   /usr/local/bin/bahl-attendance-open
