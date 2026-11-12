@@ -23,6 +23,17 @@ the laptop has power and network connectivity. This does not start a laptop
 that is shut down after a power failure. Configure the firmware's
 "power on after AC loss" option if that behavior is required and supported.
 
+The continuous inhibitor blocks both ordinary suspend requests and the
+systemd lid-switch action. Some desktop environments maintain a separate
+automatic-suspend preference; on GNOME, disable suspend while charging with:
+
+```bash
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 0
+```
+
+These settings do not disable screen locking or screen blanking.
+
 ## Install
 
 Download or copy this directory to the office laptop, open a terminal in it,
