@@ -65,8 +65,8 @@ unchanged.
 
 ## Optional LAN disconnect alarm
 
-The [`alarm`](./alarm) directory contains LAN Guard: a private Next.js
-dashboard and Linux service that monitors the Ethernet carrier, gives a
+The [`alarm`](./alarm) directory contains LAN Guard: a private zero-dependency
+Python dashboard and Linux service that monitors the Ethernet carrier, gives a
 15-second warning, sounds an alarm, records disconnect/reconnect events, and
 temporarily blocks sleep during an incident. It can be controlled from a phone
 through private Tailscale Serve access.

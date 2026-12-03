@@ -22,6 +22,7 @@ sudo rm -f \
   /etc/bahl-lan-alarm/alarm.env \
   /etc/bahl-lan-alarm/dashboard.env
 sudo rm -rf /opt/bahl-lan-alarm/dashboard
+sudo rm -rf /usr/local/share/bahl-lan-alarm
 sudo systemctl daemon-reload
 sudo systemctl reset-failed
 

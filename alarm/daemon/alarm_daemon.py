@@ -19,13 +19,15 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 INTERFACE = os.environ.get("ALARM_INTERFACE", "enp4s0")
-CONTROL_TOKEN = os.environ["ALARM_CONTROL_TOKEN"]
+ALLOWED_LOGIN = os.environ.get("ALLOWED_TAILSCALE_USER", "").strip().lower()
 TARGET_USER = os.environ.get("ALARM_USER", "")
 TARGET_UID = int(os.environ.get("ALARM_USER_UID", "1000"))
 STATE_DIR = Path(os.environ.get("ALARM_STATE_DIR", "/var/lib/bahl-lan-alarm"))
+DASHBOARD_DIR = Path(os.environ.get("ALARM_DASHBOARD_DIR", "/usr/local/share/bahl-lan-alarm/dashboard"))
 WARNING_SECONDS = max(5, int(os.environ.get("ALARM_WARNING_SECONDS", "15")))
 POLL_SECONDS = 0.5
 FAILURE_POLLS = 4
@@ -397,32 +399,80 @@ class RequestHandler(BaseHTTPRequestHandler):
     server_version = "BAHLLANAlarm/1.0"
 
     def _authorized(self) -> bool:
-        return self.headers.get("Authorization", "") == f"Bearer {CONTROL_TOKEN}"
+        if not ALLOWED_LOGIN:
+            return True
+        return self.headers.get("Tailscale-User-Login", "").strip().lower() == ALLOWED_LOGIN
+
+    def _security_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
 
     def _json_response(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status.value)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:
-        if not self._authorized():
-            self._json_response(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
+    def _file_response(self, path: Path, content_type: str, *, head_only: bool = False) -> None:
+        try:
+            body = path.read_bytes()
+        except OSError:
+            self._json_response(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return
-        if self.path == "/status":
-            self._json_response(HTTPStatus.OK, controller.status())
+        self.send_response(HTTPStatus.OK.value)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self._security_headers()
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+
+    def _serve_get(self, *, head_only: bool = False) -> None:
+        if not self._authorized():
+            self._json_response(HTTPStatus.FORBIDDEN, {"error": "forbidden"})
+            return
+        path = urlsplit(self.path).path
+        if path == "/api/status":
+            if head_only:
+                self.send_response(HTTPStatus.METHOD_NOT_ALLOWED.value)
+                self._security_headers()
+                self.end_headers()
+            else:
+                self._json_response(HTTPStatus.OK, controller.status())
+            return
+        files = {
+            "/": ("index.html", "text/html; charset=utf-8"),
+            "/index.html": ("index.html", "text/html; charset=utf-8"),
+            "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+            "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+        }
+        asset = files.get(path)
+        if asset:
+            self._file_response(DASHBOARD_DIR / asset[0], asset[1], head_only=head_only)
             return
         self._json_response(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
+    def do_GET(self) -> None:
+        self._serve_get()
+
+    def do_HEAD(self) -> None:
+        self._serve_get(head_only=True)
+
     def do_POST(self) -> None:
         if not self._authorized():
-            self._json_response(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
+            self._json_response(HTTPStatus.FORBIDDEN, {"error": "forbidden"})
             return
-        if self.path != "/control":
+        if urlsplit(self.path).path != "/api/control":
             self._json_response(HTTPStatus.NOT_FOUND, {"error": "not found"})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self._json_response(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "JSON required"})
             return
         try:
             length = min(int(self.headers.get("Content-Length", "0")), 4096)
@@ -450,7 +500,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 def main() -> None:
     monitor_thread = threading.Thread(target=controller.monitor, daemon=True)
     monitor_thread.start()
-    server = ThreadingHTTPServer(("127.0.0.1", 8788), RequestHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", 8787), RequestHandler)
 
     def stop_handler(_signum: int, _frame: object) -> None:
         controller.shutdown()

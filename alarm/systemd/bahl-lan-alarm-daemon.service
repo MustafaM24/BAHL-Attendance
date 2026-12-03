@@ -1,6 +1,7 @@
 [Unit]
-Description=BAHL LAN disconnect alarm monitor
-After=network.target
+Description=BAHL LAN disconnect alarm and private dashboard
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple

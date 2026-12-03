@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Private Ethernet status and alarm controls">
+  <title>LAN Guard</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="shell" class="shell phase-waiting">
+    <header class="topbar">
+      <div><p class="eyebrow">PRIVATE TAILNET CONTROL</p><h1>LAN Guard</h1></div>
+      <div id="connection-pill" class="connection-pill offline"><span aria-hidden="true"></span><b id="connection-text">Ethernet offline</b></div>
+    </header>
+
+    <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+    <section class="hero-card">
+      <div>
+        <p class="section-label">CURRENT STATE</p>
+        <h2 id="phase-label">Connecting to monitor…</h2>
+        <p id="status-message" class="status-message">Loading live status from the laptop.</p>
+      </div>
+      <div class="hero-metric"><strong id="metric-value">—</strong><span id="metric-label">enp4s0</span></div>
+    </section>
+
+    <section class="control-grid" aria-label="Alarm controls">
+      <button id="arm" class="control primary"><span>Arm monitoring</span><small>Watch Ethernet and start warning on disconnect</small></button>
+      <button id="disarm" class="control"><span>Disarm system</span><small>Stop monitoring, sound, and sleep inhibition</small></button>
+      <button id="silence" class="control warning"><span>Silence incident</span><small>Stop sound but retain the incident record</small></button>
+      <button id="trigger" class="control danger"><span>Test alarm</span><small>Run the warning countdown and alarm manually</small></button>
+      <button id="notifications" class="control"><span>Enable phone alerts</span><small>Alerts work while this dashboard remains open</small></button>
+    </section>
+
+    <section class="detail-grid">
+      <article class="panel">
+        <p class="section-label">INCIDENT DETAILS</p>
+        <dl>
+          <div><dt>Interface</dt><dd id="detail-interface">—</dd></div>
+          <div><dt>Monitoring</dt><dd id="detail-monitoring">—</dd></div>
+          <div><dt>Incident began</dt><dd id="detail-incident">—</dd></div>
+          <div><dt>Last state change</dt><dd id="detail-changed">—</dd></div>
+        </dl>
+      </article>
+      <article class="panel privacy-panel">
+        <p class="section-label">PRIVACY SAFEGUARD</p>
+        <h3>Camera capture is disabled</h3>
+        <p>This system records network events only. It does not take photographs or suppress hardware indicators.</p>
+      </article>
+    </section>
+
+    <section class="events-panel">
+      <div class="events-heading">
+        <div><p class="section-label">AUDIT LOG</p><h3>Recent activity</h3></div>
+        <button id="refresh" class="refresh">Refresh</button>
+      </div>
+      <div id="event-list" class="event-list"><p class="empty">Loading events…</p></div>
+    </section>
+  </main>
+</body>
+</html>
