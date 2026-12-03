@@ -24,8 +24,9 @@ for command in python3 node npm systemctl tailscale; do
 done
 
 node_major="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if (( node_major < 20 )); then
-  printf 'Node.js 20 or newer is required; found %s.\n' "$(node --version)" >&2
+node_minor="$(node -p 'Number(process.versions.node.split(".")[1])')"
+if (( node_major < 16 || (node_major == 16 && node_minor < 13) )); then
+  printf 'Node.js 16.13 or newer is required; found %s.\n' "$(node --version)" >&2
   exit 1
 fi
 
@@ -70,19 +71,19 @@ printf 'ALLOWED_TAILSCALE_USER=%s\n' "$allowed_login" >>"$temporary_dashboard_en
 
 printf 'Installing dashboard source...\n'
 sudo install -d -o "$target_user" -g "$target_group" -m 0755 "$INSTALL_ROOT"
-sudo rm -rf "$INSTALL_ROOT/app" "$INSTALL_ROOT/lib" "$INSTALL_ROOT/.next" "$INSTALL_ROOT/node_modules"
-sudo cp -R "$SCRIPT_DIR/app" "$SCRIPT_DIR/lib" "$INSTALL_ROOT/"
+sudo rm -rf "$INSTALL_ROOT/app" "$INSTALL_ROOT/components" "$INSTALL_ROOT/pages" "$INSTALL_ROOT/lib" "$INSTALL_ROOT/.next" "$INSTALL_ROOT/node_modules"
+sudo cp -R "$SCRIPT_DIR/app" "$SCRIPT_DIR/components" "$SCRIPT_DIR/pages" "$SCRIPT_DIR/lib" "$INSTALL_ROOT/"
 sudo install -o "$target_user" -g "$target_group" -m 0644 \
   "$SCRIPT_DIR/package.json" \
-  "$SCRIPT_DIR/package-lock.json" \
-  "$SCRIPT_DIR/next.config.mjs" \
+  "$SCRIPT_DIR/next.config.js" \
+  "$SCRIPT_DIR/.babelrc" \
   "$SCRIPT_DIR/next-env.d.ts" \
   "$SCRIPT_DIR/tsconfig.json" \
   "$INSTALL_ROOT/"
 sudo chown -R "$target_user:$target_group" "$INSTALL_ROOT"
 
 printf 'Installing dashboard dependencies...\n'
-sudo -u "$target_user" npm ci --prefix "$INSTALL_ROOT"
+sudo -u "$target_user" npm install --prefix "$INSTALL_ROOT" --no-fund
 printf 'Building dashboard...\n'
 sudo -u "$target_user" npm run build --prefix "$INSTALL_ROOT"
 

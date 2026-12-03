@@ -30,12 +30,18 @@ daemon listens only on localhost using a random bearer token.
 ## Requirements
 
 - Linux with systemd
-- Node.js and npm
+- Node.js 16.13.2 or newer and npm
+- Internet access during installation so npm can download the pinned dashboard dependencies
 - Python 3
 - Tailscale connected to the same tailnet as the controlling phone
 - `wpctl` for temporary volume adjustment
 - `paplay` or `aplay` for audio
 - Optional `spd-say` for the spoken warning
+
+The dashboard is pinned to the last Next.js 12 maintenance line so it can run
+on Node.js 16.13.2. Both Node.js 16 and Next.js 12 are end-of-life, so keep
+this dashboard private behind Tailscale Serve and never expose it with Funnel
+or directly to the internet.
 
 On Ubuntu, the audio helpers are commonly provided by:
 

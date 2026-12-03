@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type EventRecord = {
@@ -183,7 +181,7 @@ export default function Dashboard() {
           {status?.events?.length ? status.events.map((event) => (
             <div className="event-row" key={event.id}>
               <time>{formatDate(event.timestamp)}</time>
-              <strong>{event.event_type.replaceAll("_", " ")}</strong>
+              <strong>{event.event_type.split("_").join(" ")}</strong>
               <span>{event.details}</span>
             </div>
           )) : <p className="empty">No events recorded yet.</p>}
