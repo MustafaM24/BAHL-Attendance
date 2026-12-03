@@ -1,0 +1,4 @@
+node_modules/
+.next/
+daemon/__pycache__/
+*.log

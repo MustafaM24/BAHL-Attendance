@@ -1,6 +1,0 @@
-[Unit]
-Description=Keep %i's laptop awake for a one-hour attendance window
-
-[Service]
-Type=simple
-ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=BAHL-attendance --why=Attendance-access-window --mode=block /usr/bin/sleep 3600

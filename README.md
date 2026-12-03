@@ -1,156 +1,133 @@
-# BAHL attendance reminder
+# BAHL network access helpers
 
-This small Linux systemd service keeps a powered-on laptop awake continuously
-while allowing its screen to remain locked or turned off. It also opens the
-BAHL intranet attendance page in the logged-in desktop session at **08:40**
-and displays a reminder:
+This repository contains an optional restricted HTTP CONNECT proxy for
+reaching the BAHL attendance site through a Linux laptop on the office
+network.
 
-<https://attendance.bank.alhabib.com:8080/attendance/>
+It does **not**:
 
-It deliberately does not store a User ID or password and does not press
-**Time In** or **Time Out**. The user remains responsible for unlocking the
-laptop and confirming attendance.
+- wake the laptop;
+- prevent the laptop from sleeping;
+- open a browser or attendance page;
+- display notifications;
+- store attendance credentials; or
+- press **Time In** or **Time Out**.
 
-## Requirements
+The laptop must already be powered on, awake, and connected to the required
+networks. Tailscale subnet-router configuration is managed by Tailscale and
+the operating system. This repository can apply the required forwarding and
+route advertisements after Tailscale has been installed and authenticated.
 
-- A Linux distribution using systemd
-- `xdg-open` (normally provided by `xdg-utils`)
-- The laptop connected to power and the bank network
-- A desktop browser configured as the default URL handler
+## Configure a Tailscale subnet router
 
-The network proxy or VPN service therefore remains usable continuously while
-the laptop has power and network connectivity. This does not start a laptop
-that is shut down after a power failure. Configure the firmware's
-"power on after AC loss" option if that behavior is required and supported.
-
-The continuous inhibitor blocks both ordinary suspend requests and the
-systemd lid-switch action. Some desktop environments maintain a separate
-automatic-suspend preference; on GNOME, disable suspend while charging with:
+Install Tailscale and join the laptop to the intended tailnet first. Then run:
 
 ```bash
-gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
-gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-timeout 0
-```
-
-These settings do not disable screen locking or screen blanking.
-
-## Install
-
-Download or copy this directory to the office laptop, open a terminal in it,
-and run:
-
-```bash
-chmod +x install.sh uninstall.sh bin/bahl-attendance-open
+chmod +x install.sh
 ./install.sh
 ```
 
-The installer will ask for `sudo` because a system-level timer is needed to
-keep the machine awake and run the reminder.
+The installer:
 
-## Verify
+- enables the `tailscaled` system service;
+- enables persistent IPv4 forwarding; and
+- advertises the approved internal `/32` routes.
 
-Verify continuous awake mode:
+It does not install wake, keep-awake, browser-opening, or notification
+automation. After it finishes, approve the advertised routes for the laptop
+in the Tailscale Machines page.
 
-```bash
-systemctl status bahl-attendance-always-awake.service
+The service formerly available at `192.168.236.5:8040` is now routed through:
+
+```text
+10.205.4.80:8040
 ```
 
-Test opening the page immediately:
+## Remove automation installed by an older version
+
+If an earlier version was installed on a laptop, remove its wake timers,
+sleep inhibitor, automatic page launcher, and notifications once:
 
 ```bash
-sudo systemctl start "bahl-attendance@$USER.service"
+chmod +x remove-legacy-automation.sh
+./remove-legacy-automation.sh
 ```
 
-Inspect logs:
+Verify that the old units are gone:
 
 ```bash
-journalctl -u "bahl-attendance@$USER.service"
+systemctl list-unit-files 'bahl-attendance*'
+systemd-inhibit --list --no-pager | grep BAHL-attendance || true
 ```
 
-## Browser credentials
+The cleanup intentionally leaves Tailscale and the optional phone proxy
+unchanged.
 
-If company policy permits it, let the browser's built-in password manager
-remember the User ID and password. This project never reads or stores them.
-The final attendance action remains manual.
+## Optional LAN disconnect alarm
 
-## Open the attendance site from a phone
+The [`alarm`](./alarm) directory contains LAN Guard: a private Next.js
+dashboard and Linux service that monitors the Ethernet carrier, gives a
+15-second warning, sounds an alarm, records disconnect/reconnect events, and
+temporarily blocks sleep during an incident. It can be controlled from a phone
+through private Tailscale Serve access.
 
-The optional phone proxy lets a phone on the office network reach the
-attendance server through the laptop. It is not an open Internet proxy:
+LAN Guard does not access the camera, suppress camera indicators, or
+permanently disable hardware controls. See [`alarm/README.md`](./alarm/README.md)
+for its requirements, installation commands, privacy boundaries, and service
+checks.
 
-- a separate, randomly generated proxy password is required;
-- only `attendance.bank.alhabib.com:8080` is allowed;
-- the attendance connection remains HTTPS-encrypted between the phone and
-  the bank server;
-- the bank User ID and password are never stored by the proxy.
+## Optional same-network phone proxy
 
-This proxy is only the same-office-network alternative. Do not install it
-when using the laptop as a Tailscale subnet router; the VPN route replaces
-the proxy and can operate across other Wi-Fi networks or mobile data.
+The proxy is only for a phone that can directly reach the laptop over the
+office network. Do not install it when Tailscale subnet routing already
+provides the required access.
 
-Install it on the laptop:
+The proxy:
+
+- requires a separate, randomly generated proxy password;
+- permits only `attendance.bank.alhabib.com:8080`;
+- leaves the attendance connection HTTPS-encrypted between the phone and
+  the bank server; and
+- never reads or stores the bank User ID or password.
+
+Install it with:
 
 ```bash
 chmod +x install-phone-proxy.sh uninstall-phone-proxy.sh
 ./install-phone-proxy.sh
 ```
 
-The installer prints the laptop IP address, proxy port, proxy username, and a
-random proxy password. Save the password when it is displayed.
+The installer prints the laptop IP address, proxy port, proxy username, and
+a random proxy password. Save the password when it is displayed.
 
-On the phone, edit the connected office Wi-Fi network and set its HTTP proxy
-to **Manual**:
+Configure the connected office Wi-Fi network on the phone with a manual HTTP
+proxy:
 
 - Hostname: the laptop IP printed by the installer
 - Port: `8888`
 
-First open `http://LAPTOP_IP:8888/status` on the phone. It reports whether
-the proxy is running and whether the laptop can reach the attendance server.
-This status response contains no account information.
+Check proxy and attendance-server reachability at:
+
+```text
+http://LAPTOP_IP:8888/status
+```
 
 Then open:
 
 <https://attendance.bank.alhabib.com:8080/attendance/>
 
-The browser should ask for proxy credentials. Use the proxy username and
-random password printed by the installer, then sign in to the actual
-attendance page normally. Remove the manual Wi-Fi proxy setting when
-finished, because this restricted proxy intentionally blocks every other
-website.
+Remove the manual proxy setting after use because this restricted proxy
+blocks every other destination.
 
-Authenticated-proxy support differs between phone operating systems and
-browsers. If the phone never asks for the proxy credentials, do not remove
-authentication from the laptop proxy. Use a browser that supports
-authenticated HTTP proxies or adapt the setup to an IT-approved VPN.
-
-If the page does not connect, the office Wi-Fi may isolate devices or put
-floors on separate VLANs. From another computer on the same phone Wi-Fi,
-test:
-
-```bash
-nc -vz LAPTOP_IP 8888
-```
-
-Also check the laptop firewall. Do not expose port `8888` to the public
-Internet.
-
-Check proxy status and logs:
+Check service status and logs:
 
 ```bash
 systemctl status bahl-attendance-proxy.service
 journalctl -u bahl-attendance-proxy.service
 ```
 
-Remove the proxy:
+Uninstall the proxy with:
 
 ```bash
 ./uninstall-phone-proxy.sh
-```
-
-## Uninstall
-
-From this directory, run:
-
-```bash
-./uninstall.sh
 ```

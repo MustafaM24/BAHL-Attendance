@@ -1,60 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly SERVICE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance@.service"
-readonly TIMER_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance@.timer"
-readonly ALWAYS_AWAKE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-always-awake.service"
-readonly WAKE_SERVICE_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-wake@.service"
-readonly WAKE_TIMER_SOURCE="$SCRIPT_DIR/systemd/bahl-attendance-wake@.timer"
-readonly LAUNCHER_SOURCE="$SCRIPT_DIR/bin/bahl-attendance-open"
-
-if [[ "${EUID}" -eq 0 ]]; then
-  target_user="${SUDO_USER:-}"
-else
-  target_user="$USER"
-fi
-
-if [[ -z "$target_user" || "$target_user" == "root" ]]; then
-  printf 'Run this installer from the desktop user account, using sudo when prompted.\n' >&2
-  exit 1
-fi
-
-for source_file in \
-  "$SERVICE_SOURCE" \
-  "$TIMER_SOURCE" \
-  "$ALWAYS_AWAKE_SOURCE" \
-  "$WAKE_SERVICE_SOURCE" \
-  "$WAKE_TIMER_SOURCE" \
-  "$LAUNCHER_SOURCE"; do
-  if [[ ! -f "$source_file" ]]; then
-    printf 'Required file is missing: %s\n' "$source_file" >&2
-    exit 1
-  fi
-done
+readonly ADVERTISED_ROUTES="10.230.12.89/32,10.200.29.5/32,10.230.61.6/32,10.200.61.8/32,10.230.61.7/32,10.200.61.6/32,10.200.61.10/32,10.230.61.9/32,10.200.61.14/32,10.206.177.42/32,10.205.4.80/32,10.206.177.81/32,192.168.236.73/32"
 
 if ! command -v systemctl >/dev/null 2>&1; then
   printf 'This installer requires a Linux distribution using systemd.\n' >&2
   exit 1
 fi
 
-printf 'Installing the attendance reminder for user %s...\n' "$target_user"
-sudo install -m 0755 "$LAUNCHER_SOURCE" /usr/local/bin/bahl-attendance-open
-sudo install -m 0644 "$SERVICE_SOURCE" /etc/systemd/system/bahl-attendance@.service
-sudo install -m 0644 "$TIMER_SOURCE" /etc/systemd/system/bahl-attendance@.timer
-sudo install -m 0644 "$ALWAYS_AWAKE_SOURCE" /etc/systemd/system/bahl-attendance-always-awake.service
-sudo install -m 0644 "$WAKE_SERVICE_SOURCE" /etc/systemd/system/bahl-attendance-wake@.service
-sudo install -m 0644 "$WAKE_TIMER_SOURCE" /etc/systemd/system/bahl-attendance-wake@.timer
-sudo systemctl daemon-reload
-sudo systemctl disable --now "bahl-attendance-wake@$target_user.timer" 2>/dev/null || true
-sudo systemctl enable --now \
-  bahl-attendance-always-awake.service \
-  "bahl-attendance@$target_user.timer"
+if ! command -v tailscale >/dev/null 2>&1; then
+  printf 'Tailscale is not installed. Install and authenticate it first.\n' >&2
+  exit 1
+fi
 
-printf '\nInstalled successfully.\n'
-printf 'The laptop will remain awake continuously while powered on.\n'
-printf 'The attendance page will open on the laptop at 08:40.\n'
-printf 'Check the schedule with:\n'
-printf '  systemctl status bahl-attendance-always-awake.service\n'
-printf 'Test it now with:\n'
-printf '  sudo systemctl start "bahl-attendance@%s.service"\n' "$target_user"
+printf 'Enabling the Tailscale service...\n'
+sudo systemctl enable --now tailscaled
+
+if ! sudo tailscale status >/dev/null 2>&1; then
+  printf 'Tailscale is not authenticated. Log in, then run this installer again.\n' >&2
+  printf 'Interactive login: sudo tailscale up\n' >&2
+  exit 1
+fi
+
+temporary_sysctl="$(mktemp)"
+trap 'rm -f -- "$temporary_sysctl"' EXIT
+printf 'net.ipv4.ip_forward = 1\n' >"$temporary_sysctl"
+
+printf 'Enabling persistent IPv4 forwarding...\n'
+sudo install -m 0644 "$temporary_sysctl" /etc/sysctl.d/99-bahl-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-bahl-tailscale.conf >/dev/null
+
+printf 'Advertising the approved internal routes...\n'
+sudo tailscale set --advertise-routes="$ADVERTISED_ROUTES"
+
+printf '\nTailscale subnet-router configuration applied.\n'
+printf 'No wake, sleep-inhibitor, browser, or notification services were installed.\n'
+printf '\nApprove these routes for this device in the Tailscale Machines page:\n'
+printf '%s\n' "$ADVERTISED_ROUTES" | tr ',' '\n'
